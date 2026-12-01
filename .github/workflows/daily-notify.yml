@@ -1,0 +1,25 @@
+name: Daily Mutual Fund Ingest & Notify
+
+on:
+  schedule:
+    # 20:30 ICT (UTC+7) Monday-Friday = 13:30 UTC
+    - cron: "30 13 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  ingest-and-notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger SEC NAV Ingestion
+        run: |
+          curl -fsS -X POST "${{ secrets.BACKEND_URL }}/jobs/ingest-nav" \
+            -H "Content-Type: application/json" \
+            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -d '{"backfill_days": 7}'
+
+      - name: Trigger Daily AI Briefs & LINE Notifications
+        run: |
+          curl -fsS -X POST "${{ secrets.BACKEND_URL }}/jobs/dispatch-notifications" \
+            -H "Content-Type: application/json" \
+            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -d '{"generate_briefs": true}'
