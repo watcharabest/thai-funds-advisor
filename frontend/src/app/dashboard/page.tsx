@@ -165,7 +165,7 @@ export default async function DashboardPage() {
   const { mood } = computeWatchlistMood(items);
 
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip">
       <AmbientDataBackdrop curves={ambientCurves} labels={ambientLabels} mood={mood} />
       <AppHeader
         activeTab="dashboard"
@@ -174,7 +174,7 @@ export default async function DashboardPage() {
         userEmail={user.email}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 pb-24 sm:px-6 sm:pb-8">
         <DashboardWorkspace
           userId={user.id}
           items={items}

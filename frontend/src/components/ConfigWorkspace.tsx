@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -29,6 +29,10 @@ export function ConfigWorkspace({
 }: ConfigWorkspaceProps) {
   const router = useRouter();
   const [items, setItems] = useState<WatchlistItem[]>(initialItems);
+
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
   const [activeDrawer, setActiveDrawer] = useState<{
     fundCode: string;
     mode: "position" | "dca";
@@ -98,10 +102,12 @@ export function ConfigWorkspace({
 
   async function handleSavePosition(e: FormEvent, item: WatchlistItem) {
     e.preventDefault();
-    const unitsNum = Number(posUnits || 0);
+    let unitsNum = Number(posUnits || 0);
     let avgCostNum = Number(posAvgCost || 0);
     const totalCostNum = Number(posTotalCost || 0);
-    if (unitsNum > 0 && avgCostNum <= 0 && totalCostNum > 0) {
+    if (unitsNum <= 0 && totalCostNum > 0 && avgCostNum > 0) {
+      unitsNum = totalCostNum / avgCostNum;
+    } else if (unitsNum > 0 && avgCostNum <= 0 && totalCostNum > 0) {
       avgCostNum = totalCostNum / unitsNum;
     }
     if (!Number.isFinite(unitsNum) || unitsNum < 0) {
@@ -119,7 +125,7 @@ export function ConfigWorkspace({
     setBusyId(item.userFund.id);
     setError(null);
     const supabase = createClient();
-    const { error: updateErr } = await supabase
+    const { data: updatedRows, error: updateErr } = await supabase
       .from("user_funds")
       .update({
         units: unitsNum,
@@ -127,11 +133,20 @@ export function ConfigWorkspace({
         first_buy_date: firstBuy,
         monthly_dca_thb: monthlyNum,
       })
-      .eq("id", item.userFund.id);
+      .eq("id", item.userFund.id)
+      .eq("user_id", userId)
+      .select(
+        "id, user_id, fund_code, alert_nav_drop_pct, is_active, created_at, units, avg_cost, first_buy_date, monthly_dca_thb"
+      );
 
     setBusyId(null);
     if (updateErr) {
       setError(updateErr.message);
+      return;
+    }
+    const updatedRow = updatedRows?.[0];
+    if (!updatedRow) {
+      setError("Could not save changes — no matching row updated.");
       return;
     }
 
@@ -142,10 +157,10 @@ export function ConfigWorkspace({
               ...it,
               userFund: {
                 ...it.userFund,
-                units: unitsNum,
-                avg_cost: avgCostNum,
-                first_buy_date: firstBuy,
-                monthly_dca_thb: monthlyNum,
+                units: Number(updatedRow.units),
+                avg_cost: Number(updatedRow.avg_cost),
+                first_buy_date: updatedRow.first_buy_date,
+                monthly_dca_thb: updatedRow.monthly_dca_thb,
               },
             }
           : it
@@ -210,18 +225,24 @@ export function ConfigWorkspace({
       return;
     }
 
-    const { error: ufErr } = await supabase
+    const { data: updatedRows, error: ufErr } = await supabase
       .from("user_funds")
       .update({
         units: newUnits,
         avg_cost: newAvgCost,
         first_buy_date: nextFirstBuy,
       })
-      .eq("id", item.userFund.id);
+      .eq("id", item.userFund.id)
+      .eq("user_id", userId)
+      .select("units, avg_cost, first_buy_date");
 
     setBusyId(null);
     if (ufErr) {
       setError(ufErr.message);
+      return;
+    }
+    if (!updatedRows?.[0]) {
+      setError("Transaction saved, but failed to update fund position.");
       return;
     }
 
@@ -304,13 +325,19 @@ export function ConfigWorkspace({
     setBusyId(userFundId);
     setError(null);
     const supabase = createClient();
-    const { error: updErr } = await supabase
+    const { data: updatedRows, error: updErr } = await supabase
       .from("user_funds")
       .update({ alert_nav_drop_pct: parsed })
-      .eq("id", userFundId);
+      .eq("id", userFundId)
+      .eq("user_id", userId)
+      .select("id, alert_nav_drop_pct");
     setBusyId(null);
     if (updErr) {
       setError(updErr.message);
+      return;
+    }
+    if (!updatedRows?.[0]) {
+      setError("Could not save threshold — no matching row updated.");
       return;
     }
     setItems((prev) =>

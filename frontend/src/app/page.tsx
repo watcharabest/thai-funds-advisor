@@ -5,7 +5,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 
 export default function HomePage() {
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip">
       <AmbientDataBackdrop />
 
       <header className="border-b border-zinc-800/80 bg-[#0B0D11]/85 backdrop-blur-md">

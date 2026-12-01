@@ -115,7 +115,7 @@ export default async function ConfigPage() {
     .at(-1);
 
   return (
-    <div className="relative flex min-h-screen flex-col">
+    <div className="relative flex min-h-screen flex-col overflow-x-clip">
       <AmbientDataBackdrop />
       <AppHeader
         activeTab="config"
@@ -124,7 +124,7 @@ export default async function ConfigPage() {
         userEmail={user.email}
       />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-24 sm:px-6 sm:pb-8">
         <ConfigWorkspace
           userId={user.id}
           initialItems={items}

@@ -169,13 +169,13 @@ export function PortfolioMoodWidget({ items }: PortfolioMoodWidgetProps) {
   return (
     <div
       ref={containerRef}
-      className="fixed bottom-5 right-5 z-40 flex flex-col items-end"
+      className="fixed bottom-20 right-4 z-40 flex flex-col items-end sm:bottom-5 sm:right-5"
     >
       {open && (
         <section
           role="dialog"
           aria-label="Watchlist Mood Details"
-          className="mb-2.5 w-[340px] max-w-[calc(100vw-2.5rem)] rounded-xl border border-zinc-800 bg-[#111215]/95 p-4 shadow-2xl backdrop-blur-md"
+          className="mb-2.5 w-[340px] max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-800 bg-[#111215]/95 p-4 shadow-2xl backdrop-blur-md"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">

@@ -182,7 +182,7 @@ export function WatchlistPanel({
               <div
                 role="tablist"
                 aria-label="Fund stage view"
-                className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-[#111113] p-0.5"
+                className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-zinc-800 bg-[#111113] p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 <button
                   type="button"
