@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { FundMaster } from "@/lib/types";
+import type { FundMaster, UserFund } from "@/lib/types";
 
 const QUICK_PICKS = ["K-FEQ", "RKF4", "SCBSET50FUND", "K-USA", "KFGDIV"];
 const API_BASE = (
@@ -16,6 +16,11 @@ interface FundSearchPanelProps {
   watchedCodes: string[];
   watchedCount: number;
   watchlistLimit: number;
+  onOptimisticAdd?: (
+    fund: FundMaster,
+    userFund: UserFund,
+    isSyncing: boolean
+  ) => void;
 }
 
 function buildSearchCandidates(rawTerm: string): string[] {
@@ -41,6 +46,7 @@ export function FundSearchPanel({
   watchedCodes,
   watchedCount,
   watchlistLimit,
+  onOptimisticAdd,
 }: FundSearchPanelProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -103,19 +109,26 @@ export function FundSearchPanel({
     await runSearch(query);
   }
 
-  async function handleAdd(fundCode: string) {
+  async function handleAdd(fund: FundMaster) {
+    const fundCode = fund.fund_code;
     setBusyCode(fundCode);
     setError(null);
     const supabase = createClient();
-    const { error: insertError } = await supabase
+    const { data: insertedRow, error: insertError } = await supabase
       .from("user_funds")
-      .insert({ user_id: userId, fund_code: fundCode });
+      .insert({ user_id: userId, fund_code: fundCode })
+      .select(
+        "id, user_id, fund_code, alert_nav_drop_pct, is_active, created_at, units, avg_cost, first_buy_date, monthly_dca_thb"
+      )
+      .single();
 
     setBusyCode(null);
-    if (insertError) {
-      setError(insertError.message);
+    if (insertError || !insertedRow) {
+      setError(insertError?.message ?? "Failed to add fund.");
       return;
     }
+
+    onOptimisticAdd?.(fund, insertedRow as UserFund, Boolean(API_BASE));
     router.refresh();
 
     if (API_BASE) {
@@ -239,7 +252,7 @@ export function FundSearchPanel({
                   disabled={
                     alreadyAdded || atLimit || busyCode === fund.fund_code
                   }
-                  onClick={() => handleAdd(fund.fund_code)}
+                  onClick={() => handleAdd(fund)}
                   className="shrink-0 rounded-md bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
                 >
                   {alreadyAdded ? "Added" : atLimit ? `Limit ${watchlistLimit}` : "Add"}

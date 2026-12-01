@@ -2,11 +2,12 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AmbientDataBackdrop } from "@/components/AmbientDataBackdrop";
 import { AppFooter } from "@/components/AppFooter";
-import { BrandLogo } from "@/components/BrandLogo";
+import { AppHeader } from "@/components/AppHeader";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 import { computeWatchlistMood } from "@/lib/watchlistMood";
 import type {
   DailyBrief,
+  DcaTransaction,
   FundMaster,
   LineLinkCode,
   NavMetric,
@@ -26,27 +27,40 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const [{ data: profile }, { data: userFundsData }, { data: linkCodesData }] =
-    await Promise.all([
-      supabase
-        .from("user_profiles")
-        .select("line_user_id, watchlist_limit")
-        .eq("id", user.id)
-        .maybeSingle(),
-      supabase
-        .from("user_funds")
-        .select("id, user_id, fund_code, alert_nav_drop_pct, is_active, created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("line_link_codes")
-        .select("code, expires_at, used_at")
-        .eq("user_id", user.id)
-        .is("used_at", null)
-        .gt("expires_at", new Date().toISOString())
-        .order("expires_at", { ascending: false })
-        .limit(1),
-    ]);
+  const [
+    { data: profile },
+    { data: userFundsData },
+    { data: linkCodesData },
+    { data: dcaData },
+  ] = await Promise.all([
+    supabase
+      .from("user_profiles")
+      .select("line_user_id, watchlist_limit")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("user_funds")
+      .select(
+        "id, user_id, fund_code, alert_nav_drop_pct, is_active, created_at, units, avg_cost, first_buy_date, monthly_dca_thb"
+      )
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("line_link_codes")
+      .select("code, expires_at, used_at")
+      .eq("user_id", user.id)
+      .is("used_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("expires_at", { ascending: false })
+      .limit(1),
+    supabase
+      .from("user_dca_transactions")
+      .select(
+        "id, user_id, fund_code, tx_date, amount_thb, nav_price, units_added, note, created_at"
+      )
+      .eq("user_id", user.id)
+      .order("tx_date", { ascending: false }),
+  ]);
 
   const userFunds = (userFundsData ?? []) as UserFund[];
   const fundCodes = userFunds.map((uf) => uf.fund_code);
@@ -63,6 +77,13 @@ export default async function DashboardPage() {
     for (const row of (masterRows ?? []) as FundMaster[]) {
       fundsByCode.set(row.fund_code, row);
     }
+  }
+
+  const dcaByCode = new Map<string, DcaTransaction[]>();
+  for (const tx of (dcaData ?? []) as DcaTransaction[]) {
+    const arr = dcaByCode.get(tx.fund_code) ?? [];
+    arr.push(tx);
+    dcaByCode.set(tx.fund_code, arr);
   }
 
   const items: WatchlistItem[] = await Promise.all(
@@ -119,6 +140,7 @@ export default async function DashboardPage() {
         latestNav: typedNavRows[0] ?? null,
         navHistory,
         latestBrief: (briefRows?.[0] as DailyBrief | undefined) ?? null,
+        dcaTransactions: dcaByCode.get(userFund.fund_code) ?? [],
       };
     })
   );
@@ -145,41 +167,12 @@ export default async function DashboardPage() {
   return (
     <div className="relative flex min-h-screen flex-col">
       <AmbientDataBackdrop curves={ambientCurves} labels={ambientLabels} mood={mood} />
-      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-[#0B0D11]/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
-          <BrandLogo
-            subtitle={
-              latestNavDate ? `SEC NAV as of ${latestNavDate}` : "Watchlist Terminal"
-            }
-          />
-
-          <div className="flex min-w-0 items-center gap-3">
-            <span
-              className={`hidden items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex ${
-                isLinked ? "text-emerald-400" : "text-zinc-400"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  isLinked ? "bg-emerald-500" : "bg-zinc-600"
-                }`}
-              />
-              LINE {isLinked ? "Connected" : "Not linked"}
-            </span>
-            <span className="max-w-[180px] truncate text-xs text-zinc-400">
-              {user.email}
-            </span>
-            <form action="/auth/signout" method="post">
-              <button
-                type="submit"
-                className="rounded-lg border border-zinc-800 bg-[#18181B] px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
-              >
-                Sign Out
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
+      <AppHeader
+        activeTab="dashboard"
+        latestNavDate={latestNavDate}
+        isLinked={isLinked}
+        userEmail={user.email}
+      />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-5 py-6 sm:px-6">
         <DashboardWorkspace

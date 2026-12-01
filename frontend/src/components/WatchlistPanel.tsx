@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { NavSparkline } from "@/components/NavSparkline";
@@ -13,6 +14,8 @@ interface WatchlistPanelProps {
   initialItems: WatchlistItem[];
   filter?: WatchlistFilter;
   onClearFilter?: () => void;
+  onOptimisticRemove?: (userFundId: string) => WatchlistItem | null;
+  onRollbackRemove?: (item: WatchlistItem) => void;
 }
 
 const NON_ADVISORY_NOTE = "ข้อมูลเพื่อการติดตามเท่านั้น ไม่ใช่คำแนะนำการลงทุน";
@@ -312,7 +315,16 @@ export function WatchlistPanel({
             }`}
           >
             {displayedItems.map(
-              ({ userFund, fundName, fund, latestNav, navHistory, latestBrief }) => {
+              ({
+                userFund,
+                fundName,
+                fund,
+                latestNav,
+                navHistory,
+                latestBrief,
+                dcaTransactions,
+                isSyncing,
+              }) => {
                 const rawPct = latestNav?.daily_pct_change;
                 const pct =
                   rawPct !== null &&
@@ -470,7 +482,10 @@ export function WatchlistPanel({
                     </div>
 
                     <div className="space-y-3 py-3.5">
-                      <NavSparkline history={navHistory} />
+                      <NavSparkline
+                        history={navHistory}
+                        dcaTransactions={dcaTransactions}
+                      />
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <ZScoreGauge value={latestNav?.z_score} />
@@ -564,44 +579,91 @@ export function WatchlistPanel({
                       </details>
                     ) : null}
 
-                    <div className="space-y-3 py-3.5">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <label
-                        htmlFor={thresholdInputId}
-                        className="text-slate-400"
-                      >
-                        Drop alert threshold (%):
-                      </label>
-                      <input
-                        id={thresholdInputId}
-                        name="alert_nav_drop_pct"
-                        type="number"
-                        inputMode="decimal"
-                        step="0.1"
-                        min="0.1"
-                        placeholder="1.5"
-                        value={thresholds[userFund.id] ?? ""}
-                        onChange={(e) =>
-                          setThresholds((prev) => ({
-                            ...prev,
-                            [userFund.id]: e.target.value,
-                          }))
-                        }
-                        className="w-24 rounded-md border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-white tabular-nums outline-none transition-colors focus-visible:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-400/40"
-                      />
-                      <button
-                        type="button"
-                        disabled={busyCode === userFund.id}
-                        onClick={() => handleSaveThreshold(userFund.id)}
-                        className="rounded-md border border-slate-700 px-2.5 py-1 text-xs text-slate-200 transition-colors hover:border-slate-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
-                      >
-                        Save
-                      </button>
-                      {savedId === userFund.id && (
-                        <span className="text-zinc-300">Saved</span>
-                      )}
-                      </div>
-                    </div>
+                    {(() => {
+                      const units = Number(userFund.units || 0);
+                      const avgCost = Number(userFund.avg_cost || 0);
+                      const nav = latestNav?.nav_value ? Number(latestNav.nav_value) : null;
+                      const firstDate =
+                        userFund.first_buy_date ||
+                        dcaTransactions[dcaTransactions.length - 1]?.tx_date ||
+                        null;
+                      const daysHeld = firstDate
+                        ? Math.max(
+                            0,
+                            Math.floor(
+                              (Date.now() - new Date(firstDate).getTime()) / 86400000
+                            )
+                          )
+                        : null;
+                      const val = units > 0 && nav !== null ? units * nav : null;
+                      const cost = units * avgCost;
+                      const pl = val !== null ? val - cost : null;
+                      const plPct = pl !== null && cost > 0 ? (pl / cost) * 100 : null;
+
+                      return (
+                        <div className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs tabular-nums">
+                          {units > 0 ? (
+                            <div className="flex flex-wrap items-center gap-4">
+                              <span>
+                                <span className="text-zinc-500">Value </span>
+                                <strong className="font-mono text-white">
+                                  {val !== null ? `฿${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—"}
+                                </strong>
+                              </span>
+                              <span>
+                                <span className="text-zinc-500">Avg </span>
+                                <span className="font-mono text-zinc-200">
+                                  {avgCost > 0 ? avgCost.toFixed(4) : "—"}
+                                </span>
+                              </span>
+                              <span>
+                                <span className="text-zinc-500">P/L </span>
+                                <span
+                                  className={`font-mono font-medium ${
+                                    pl !== null
+                                      ? pl > 0
+                                        ? "text-emerald-400"
+                                        : pl < 0
+                                          ? "text-rose-400"
+                                          : "text-zinc-300"
+                                      : "text-zinc-400"
+                                  }`}
+                                >
+                                  {pl !== null
+                                    ? `${pl >= 0 ? "+" : ""}฿${pl.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${plPct !== null ? ` (${plPct >= 0 ? "+" : ""}${plPct.toFixed(1)}%)` : ""}`
+                                    : "—"}
+                                </span>
+                              </span>
+                              {daysHeld !== null && (
+                                <span className="text-zinc-400">
+                                  {daysHeld}d held
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-zinc-500">
+                              {isSyncing ? "Syncing NAV data…" : "No position tracked"}
+                            </span>
+                          )}
+                          <div className="flex items-center gap-2">
+                            {userFund.alert_nav_drop_pct !== null && (
+                              <Link
+                                href="/config"
+                                className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300 hover:border-zinc-600"
+                              >
+                                Alert -{userFund.alert_nav_drop_pct}%
+                              </Link>
+                            )}
+                            <Link
+                              href="/config"
+                              className="rounded border border-zinc-800 bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-zinc-300 hover:border-zinc-600 hover:text-white"
+                            >
+                              + DCA / Config
+                            </Link>
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     <div className="py-3.5">
                       <div className="flex items-center justify-between gap-2">

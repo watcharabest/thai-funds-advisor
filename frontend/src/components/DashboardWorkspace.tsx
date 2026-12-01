@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { PortfolioMoodWidget } from "@/components/PortfolioMoodWidget";
 import { FundSearchPanel } from "@/components/FundSearchPanel";
-import { LineLinkPanel } from "@/components/LineLinkPanel";
 import { WatchlistPanel } from "@/components/WatchlistPanel";
-import type { LineLinkCode, WatchlistItem } from "@/lib/types";
+import type { FundMaster, LineLinkCode, UserFund, WatchlistItem } from "@/lib/types";
 
 export type WatchlistFilter = "all" | "oversold" | "alerts";
 
@@ -19,12 +19,56 @@ interface DashboardWorkspaceProps {
 
 export function DashboardWorkspace({
   userId,
-  items,
-  lineUserId,
-  initialCode,
+  items: initialItems,
   watchlistLimit,
 }: DashboardWorkspaceProps) {
+  const [items, setItems] = useState<WatchlistItem[]>(initialItems);
   const [filter, setFilter] = useState<WatchlistFilter>("all");
+
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
+
+  function handleOptimisticAdd(
+    fund: FundMaster,
+    userFund: UserFund,
+    isSyncing: boolean
+  ) {
+    setItems((prev) => {
+      if (prev.some((i) => i.userFund.fund_code === userFund.fund_code)) {
+        return prev;
+      }
+      return [
+        ...prev,
+        {
+          userFund,
+          fundName: fund.fund_name,
+          fund,
+          latestNav: null,
+          navHistory: [],
+          latestBrief: null,
+          dcaTransactions: [],
+          isSyncing,
+        },
+      ];
+    });
+  }
+
+  function handleOptimisticRemove(userFundId: string): WatchlistItem | null {
+    const removed = items.find((i) => i.userFund.id === userFundId) ?? null;
+    if (removed) {
+      setItems((prev) => prev.filter((i) => i.userFund.id !== userFundId));
+    }
+    return removed;
+  }
+
+  function handleRollbackRemove(removed: WatchlistItem) {
+    setItems((prev) =>
+      prev.some((i) => i.userFund.id === removed.userFund.id)
+        ? prev
+        : [...prev, removed]
+    );
+  }
 
   const oversoldCount = items.filter(
     (i) =>
@@ -48,8 +92,84 @@ export function DashboardWorkspace({
 
   const watchedCodes = items.map((i) => i.userFund.fund_code);
 
+  const heldFunds = items
+    .map((i) => {
+      const units = Number(i.userFund.units || 0);
+      const avgCost = Number(i.userFund.avg_cost || 0);
+      const nav = i.latestNav?.nav_value ? Number(i.latestNav.nav_value) : null;
+      if (units <= 0 || nav === null) return null;
+      const value = units * nav;
+      const cost = units * avgCost;
+      return { code: i.userFund.fund_code, value, cost };
+    })
+    .filter((x): x is { code: string; value: number; cost: number } => x !== null);
+
+  const totalValue = heldFunds.reduce((s, f) => s + f.value, 0);
+  const totalCost = heldFunds.reduce((s, f) => s + f.cost, 0);
+  const totalPl = totalValue - totalCost;
+  const totalPlPct = totalCost > 0 ? (totalPl / totalCost) * 100 : null;
+  const allocColors = ["bg-zinc-200", "bg-zinc-400", "bg-zinc-500", "bg-zinc-600", "bg-zinc-700"];
+
   return (
     <>
+      {heldFunds.length > 0 && (
+        <section
+          aria-label="Portfolio Summary"
+          className="mb-4 rounded-xl border border-zinc-800 bg-[#111215] px-4 py-3.5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-6 tabular-nums">
+              <div>
+                <p className="text-[11px] text-zinc-400">Total Value</p>
+                <p className="font-mono text-base font-semibold text-white">
+                  ฿{totalValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-zinc-400">Total Cost</p>
+                <p className="font-mono text-sm font-medium text-zinc-200">
+                  ฿{totalCost.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] text-zinc-400">Unrealized P/L</p>
+                <p
+                  className={`font-mono text-sm font-semibold ${
+                    totalPl > 0
+                      ? "text-emerald-400"
+                      : totalPl < 0
+                        ? "text-rose-400"
+                        : "text-zinc-300"
+                  }`}
+                >
+                  {totalPl >= 0 ? "+" : ""}฿
+                  {totalPl.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  {totalPlPct !== null &&
+                    ` (${totalPlPct >= 0 ? "+" : ""}${totalPlPct.toFixed(2)}%)`}
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/config"
+              className="text-xs font-medium text-zinc-400 transition-colors hover:text-white"
+            >
+              Manage in Config →
+            </Link>
+          </div>
+          {totalValue > 0 && (
+            <div className="mt-3 flex h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+              {heldFunds.map((f, idx) => (
+                <div
+                  key={f.code}
+                  title={`${f.code}: ${((f.value / totalValue) * 100).toFixed(1)}%`}
+                  className={allocColors[idx % allocColors.length]}
+                  style={{ width: `${(f.value / totalValue) * 100}%` }}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       <section
         aria-label="Portfolio Pulse"
         className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"
@@ -137,6 +257,8 @@ export function DashboardWorkspace({
             initialItems={items}
             filter={filter}
             onClearFilter={() => setFilter("all")}
+            onOptimisticRemove={handleOptimisticRemove}
+            onRollbackRemove={handleRollbackRemove}
           />
         </div>
 
@@ -146,11 +268,7 @@ export function DashboardWorkspace({
             watchedCodes={watchedCodes}
             watchedCount={items.length}
             watchlistLimit={watchlistLimit}
-          />
-          <LineLinkPanel
-            userId={userId}
-            initialLineUserId={lineUserId}
-            initialCode={initialCode}
+            onOptimisticAdd={handleOptimisticAdd}
           />
 
           <section className="rounded-xl border border-zinc-800 bg-[#111215] p-5">

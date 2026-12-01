@@ -23,6 +23,22 @@ export interface UserFund {
   alert_nav_drop_pct: number | null;
   is_active: boolean;
   created_at: string;
+  units: number;
+  avg_cost: number;
+  first_buy_date: string | null;
+  monthly_dca_thb: number | null;
+}
+
+export interface DcaTransaction {
+  id: string;
+  user_id: string;
+  fund_code: string;
+  tx_date: string;
+  amount_thb: number;
+  nav_price: number;
+  units_added: number;
+  note: string | null;
+  created_at: string;
 }
 
 export interface NavMetric {
@@ -77,4 +93,6 @@ export interface WatchlistItem {
   latestNav: NavMetric | null;
   navHistory: NavHistoryPoint[];
   latestBrief: DailyBrief | null;
+  dcaTransactions: DcaTransaction[];
+  isSyncing?: boolean;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
-import type { NavHistoryPoint } from "@/lib/types";
+import type { DcaTransaction, NavHistoryPoint } from "@/lib/types";
 
 type Timeframe = "30D" | "60D" | "90D" | "ALL";
 type ChartMode = "price" | "bb" | "rsi" | "macd";
@@ -15,6 +15,7 @@ interface EnrichedPoint extends NavHistoryPoint {
 
 interface NavSparklineProps {
   history: NavHistoryPoint[];
+  dcaTransactions?: DcaTransaction[];
 }
 
 const MODE_LABELS: { id: ChartMode; label: string }[] = [
@@ -24,8 +25,18 @@ const MODE_LABELS: { id: ChartMode; label: string }[] = [
   { id: "macd", label: "MACD" },
 ];
 
-export function NavSparkline({ history }: NavSparklineProps) {
+export function NavSparkline({
+  history,
+  dcaTransactions = [],
+}: NavSparklineProps) {
   const [mode, setMode] = useState<ChartMode>("price");
+  const buyByDate = useMemo(() => {
+    const map = new Map<string, DcaTransaction>();
+    for (const tx of dcaTransactions) {
+      map.set(tx.tx_date, tx);
+    }
+    return map;
+  }, [dcaTransactions]);
   const [timeframe, setTimeframe] = useState<Timeframe>("60D");
   const [showMa90, setShowMa90] = useState(false);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
@@ -189,6 +200,19 @@ export function NavSparkline({ history }: NavSparklineProps) {
             strokeLinejoin="round"
             points={navPoints}
           />
+          {visible.map((pt, i) =>
+            buyByDate.has(pt.nav_date) ? (
+              <circle
+                key={`buy-${pt.nav_date}`}
+                cx={toX(i)}
+                cy={toY(pt.nav_value)}
+                r="3.2"
+                fill="#FAFAFA"
+                stroke="#09090B"
+                strokeWidth="1.2"
+              />
+            ) : null
+          )}
           <circle
             cx={activeX}
             cy={toY(activePt.nav_value)}
@@ -596,6 +620,12 @@ export function NavSparkline({ history }: NavSparklineProps) {
             {showMa90 && activePt.ma_90 !== null && (
               <span className="text-zinc-400">
                 MA90 <span className="text-zinc-200">{activePt.ma_90.toFixed(4)}</span>
+              </span>
+            )}
+            {buyByDate.get(activePt.nav_date) && (
+              <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-200">
+                Buy ฿{Number(buyByDate.get(activePt.nav_date)!.amount_thb).toLocaleString()} @{" "}
+                {Number(buyByDate.get(activePt.nav_date)!.nav_price).toFixed(4)}
               </span>
             )}
           </div>
