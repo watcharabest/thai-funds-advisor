@@ -48,9 +48,10 @@ def sync_funds_master(
         if existing is not None and fund_class != "main":
             continue
 
+        fund_name_th = str(item.get("proj_name_th") or "").strip() or None
         fund_name = (
             item.get("proj_name_en")
-            or item.get("proj_name_th")
+            or fund_name_th
             or fund_code
         )
         by_proj[proj_id] = {
@@ -58,6 +59,7 @@ def sync_funds_master(
             "sec_proj_id": proj_id,
             "amc_id": str(item.get("unique_id") or "").strip() or None,
             "fund_name": str(fund_name).strip(),
+            "fund_name_th": fund_name_th,
             "aimc_category": str(item.get("policy_desc") or "").strip() or None,
             "tax_type": str(item.get("fund_class_tax_incentive_type") or "").strip()
             or None,

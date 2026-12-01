@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { AmbientDataBackdrop } from "@/components/AmbientDataBackdrop";
 import { AppFooter } from "@/components/AppFooter";
+import { BrandLogo } from "@/components/BrandLogo";
 import { DashboardWorkspace } from "@/components/DashboardWorkspace";
 import { computeWatchlistMood } from "@/lib/watchlistMood";
 import type {
@@ -144,29 +145,11 @@ export default async function DashboardPage() {
       <AmbientDataBackdrop curves={ambientCurves} labels={ambientLabels} mood={mood} />
       <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-[#0B0D11]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-700 bg-[#18181B]">
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4 text-zinc-100"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M3 17l6-6 4 4 8-8" />
-                <path d="M17 7h4v4" />
-              </svg>
-            </div>
-            <div>
-              <h1 className="text-sm font-semibold tracking-tight text-white">
-                Thai Funds Advisor
-              </h1>
-              <p className="text-[11px] tabular-nums text-zinc-400">
-                {latestNavDate ? `SEC NAV as of ${latestNavDate}` : "Watchlist Terminal"}
-              </p>
-            </div>
-          </div>
+          <BrandLogo
+            subtitle={
+              latestNavDate ? `SEC NAV as of ${latestNavDate}` : "Watchlist Terminal"
+            }
+          />
 
           <div className="flex min-w-0 items-center gap-3">
             <span

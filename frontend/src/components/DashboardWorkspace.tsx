@@ -141,7 +141,6 @@ export function DashboardWorkspace({
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-20 xl:col-span-4">
-          <PortfolioMoodWidget items={items} />
           <FundSearchPanel
             userId={userId}
             watchedCodes={watchedCodes}
@@ -209,6 +208,8 @@ export function DashboardWorkspace({
           </section>
         </aside>
       </div>
+
+      <PortfolioMoodWidget items={items} />
     </>
   );
 }

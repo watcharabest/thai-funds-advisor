@@ -11,24 +11,24 @@ const MOOD_BACKDROP: Record<
   { horizon: string; stroke1: string; stroke2: string }
 > = {
   UPBEAT: {
-    horizon: "rgba(16, 185, 129, 0.08)",
-    stroke1: "#065F46",
-    stroke2: "#064E3B",
+    horizon: "rgba(16, 185, 129, 0.16)",
+    stroke1: "#10B981",
+    stroke2: "#059669",
   },
   STEADY: {
-    horizon: "rgba(113, 113, 122, 0.05)",
-    stroke1: "#27272A",
-    stroke2: "#1F242D",
+    horizon: "rgba(161, 161, 170, 0.09)",
+    stroke1: "#52525B",
+    stroke2: "#3F3F46",
   },
   PRESSURED: {
-    horizon: "rgba(245, 158, 11, 0.07)",
-    stroke1: "#78350F",
-    stroke2: "#451A03",
+    horizon: "rgba(245, 158, 11, 0.14)",
+    stroke1: "#F59E0B",
+    stroke2: "#B45309",
   },
   "DEEP DIP": {
-    horizon: "rgba(244, 63, 94, 0.08)",
-    stroke1: "#881337",
-    stroke2: "#4C0519",
+    horizon: "rgba(244, 63, 94, 0.16)",
+    stroke1: "#F43F5E",
+    stroke2: "#BE123C",
   },
 };
 
@@ -75,21 +75,22 @@ export function AmbientDataBackdrop({
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden select-none"
     >
       <div
-        className="absolute inset-x-0 top-0 h-[420px] transition-all duration-700"
+        className="absolute inset-x-0 top-0 h-[520px] transition-all duration-700"
         style={{
-          background: `radial-gradient(60% 100% at 50% 0%, ${tint.horizon}, transparent 72%)`,
+          background: `radial-gradient(70% 100% at 50% 0%, ${tint.horizon}, transparent 75%)`,
         }}
       />
       <svg
         viewBox="0 0 1200 420"
         preserveAspectRatio="none"
-        className="absolute inset-x-0 top-24 h-80 w-full opacity-35"
+        className="absolute inset-x-0 top-20 h-96 w-full opacity-55"
       >
         {activeCurves[0] && (
           <polyline
             fill="none"
             stroke={tint.stroke1}
-            strokeWidth="1.5"
+            strokeWidth="1.75"
+            strokeOpacity="0.65"
             className="transition-colors duration-700"
             points={toPolyline(activeCurves[0], 1200, 420)}
           />
@@ -98,7 +99,8 @@ export function AmbientDataBackdrop({
           <polyline
             fill="none"
             stroke={tint.stroke2}
-            strokeWidth="1.25"
+            strokeWidth="1.35"
+            strokeOpacity="0.4"
             className="transition-colors duration-700"
             points={toPolyline(activeCurves[1], 1200, 420)}
           />

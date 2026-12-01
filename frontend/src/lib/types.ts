@@ -6,6 +6,7 @@ export interface TopHolding {
 export interface FundMaster {
   fund_code: string;
   fund_name: string;
+  fund_name_th?: string | null;
   sec_proj_id: string | null;
   aimc_category?: string | null;
   risk_spectrum?: number | null;

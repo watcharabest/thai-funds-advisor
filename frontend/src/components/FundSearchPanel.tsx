@@ -58,8 +58,10 @@ export function FundSearchPanel({
     const pattern = `"%${sanitized}%"`;
     const { data, error: searchError } = await supabase
       .from("funds_master")
-      .select("fund_code, fund_name, sec_proj_id")
-      .or(`fund_code.ilike.${pattern},fund_name.ilike.${pattern}`)
+      .select("fund_code, fund_name, fund_name_th, sec_proj_id")
+      .or(
+        `fund_code.ilike.${pattern},fund_name.ilike.${pattern},fund_name_th.ilike.${pattern}`
+      )
       .limit(10);
 
     setSearching(false);
@@ -138,7 +140,7 @@ export function FundSearchPanel({
           spellCheck={false}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search code or name…"
+          placeholder="Search code, Thai, or English name…"
           className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-[#18181B] px-3 py-1.5 text-xs text-white outline-none transition-colors focus-visible:border-zinc-400 focus-visible:ring-2 focus-visible:ring-zinc-400/40"
         />
         <button
@@ -201,6 +203,11 @@ export function FundSearchPanel({
                   <p className="truncate text-[11px] text-zinc-400">
                     {fund.fund_name}
                   </p>
+                  {fund.fund_name_th && fund.fund_name_th !== fund.fund_name && (
+                    <p className="truncate text-[10px] text-zinc-500">
+                      {fund.fund_name_th}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
