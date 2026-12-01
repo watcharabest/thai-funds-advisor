@@ -63,7 +63,7 @@ export function AmbientDataBackdrop({
 }: AmbientDataBackdropProps) {
   const activeCurves =
     curves && curves.some((c) => c.length >= 2)
-      ? curves.filter((c) => c.length >= 2).slice(0, 2)
+      ? curves.filter((c) => c.length >= 2).slice(0, 3)
       : DEFAULT_CURVES;
   const activeLabels =
     labels && labels.length > 0 ? labels.slice(0, 3) : DEFAULT_LABELS;
@@ -75,46 +75,67 @@ export function AmbientDataBackdrop({
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden select-none"
     >
       <div
-        className="absolute inset-x-0 top-0 h-[520px] transition-all duration-700"
+        className="tfa-horizon-breathe absolute inset-x-0 top-0 h-[520px] transition-all duration-700"
         style={{
           background: `radial-gradient(70% 100% at 50% 0%, ${tint.horizon}, transparent 75%)`,
         }}
       />
       <svg
-        viewBox="0 0 1200 420"
+        viewBox="0 0 1440 420"
         preserveAspectRatio="none"
-        className="absolute inset-x-0 top-20 h-96 w-full opacity-55"
+        className="tfa-drift-slow absolute -inset-x-8 top-20 h-96 w-[calc(100%+4rem)] opacity-55"
       >
         {activeCurves[0] && (
-          <polyline
-            fill="none"
-            stroke={tint.stroke1}
-            strokeWidth="1.75"
-            strokeOpacity="0.65"
-            className="transition-colors duration-700"
-            points={toPolyline(activeCurves[0], 1200, 420)}
-          />
+          <>
+            <polyline
+              fill="none"
+              stroke={tint.stroke1}
+              strokeWidth="1.75"
+              strokeOpacity="0.55"
+              className="transition-colors duration-700"
+              points={toPolyline(activeCurves[0], 1440, 420)}
+            />
+            <polyline
+              fill="none"
+              stroke={tint.stroke1}
+              strokeWidth="2"
+              strokeOpacity="0.75"
+              strokeDasharray="18 222"
+              className="tfa-line-flow transition-colors duration-700"
+              points={toPolyline(activeCurves[0], 1440, 420)}
+            />
+          </>
         )}
         {activeCurves[1] && (
           <polyline
             fill="none"
             stroke={tint.stroke2}
             strokeWidth="1.35"
-            strokeOpacity="0.4"
+            strokeOpacity="0.45"
             className="transition-colors duration-700"
-            points={toPolyline(activeCurves[1], 1200, 420)}
+            points={toPolyline(activeCurves[1], 1440, 420)}
+          />
+        )}
+        {activeCurves[2] && (
+          <polyline
+            fill="none"
+            stroke={tint.stroke2}
+            strokeWidth="1.1"
+            strokeOpacity="0.3"
+            className="transition-colors duration-700"
+            points={toPolyline(activeCurves[2], 1440, 420)}
           />
         )}
       </svg>
 
-      <div className="hidden justify-between px-8 pt-28 font-mono text-[11px] tracking-wider text-zinc-400 opacity-[0.04] lg:flex">
+      <div className="hidden justify-between px-8 pt-28 font-mono text-[11px] tracking-wider text-zinc-400 opacity-[0.05] lg:flex">
         <div className="space-y-3">
           {activeLabels.map((lbl, idx) => (
             <p key={idx}>{lbl}</p>
           ))}
         </div>
         <div className="space-y-3 text-right">
-          <p>SEC OPEN DATA V2</p>
+          <p>SEC THAILAND OPEN DATA API V2</p>
           <p>MA30 · MA90 · Z-SCORE · RSI</p>
         </div>
       </div>

@@ -18,6 +18,24 @@ interface FundSearchPanelProps {
   watchlistLimit: number;
 }
 
+function buildSearchCandidates(rawTerm: string): string[] {
+  const sanitized = rawTerm.replace(/[%,\\"]/g, "").trim();
+  if (!sanitized) return [];
+
+  const withoutClass = sanitized
+    .replace(/-(?:A|D|R|E|I|P|C|ACC|INC|DIV)(?:\([A-Z0-9]+\))?$/i, "")
+    .replace(/\([A-Z0-9]+\)$/i, "")
+    .trim();
+
+  const compact = withoutClass.replace(/[-\s()]/g, "");
+  const candidates = [sanitized, withoutClass];
+  if (/^[A-Za-z0-9]{3,}$/.test(compact)) {
+    candidates.push(compact);
+  }
+
+  return Array.from(new Set(candidates.filter((c) => c.length >= 2)));
+}
+
 export function FundSearchPanel({
   userId,
   watchedCodes,
@@ -46,8 +64,8 @@ export function FundSearchPanel({
   const atLimit = watchedCount >= watchlistLimit;
 
   async function runSearch(rawTerm: string) {
-    const sanitized = rawTerm.replace(/[%,\\"]/g, "").trim();
-    if (!sanitized) {
+    const candidates = buildSearchCandidates(rawTerm);
+    if (candidates.length === 0) {
       setResults([]);
       setHasSearched(false);
       return;
@@ -55,14 +73,21 @@ export function FundSearchPanel({
     setSearching(true);
     setError(null);
     const supabase = createClient();
-    const pattern = `"%${sanitized}%"`;
+    const orClauses = candidates
+      .flatMap((term) => {
+        const pattern = `"%${term}%"`;
+        return [
+          `fund_code.ilike.${pattern}`,
+          `fund_name.ilike.${pattern}`,
+          `fund_name_th.ilike.${pattern}`,
+        ];
+      })
+      .join(",");
     const { data, error: searchError } = await supabase
       .from("funds_master")
       .select("fund_code, fund_name, fund_name_th, sec_proj_id")
-      .or(
-        `fund_code.ilike.${pattern},fund_name.ilike.${pattern},fund_name_th.ilike.${pattern}`
-      )
-      .limit(10);
+      .or(orClauses)
+      .limit(15);
 
     setSearching(false);
     setHasSearched(true);

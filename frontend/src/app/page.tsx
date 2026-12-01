@@ -11,7 +11,7 @@ export default function HomePage() {
       <header className="border-b border-zinc-800/80 bg-[#0B0D11]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3.5 sm:px-6">
           <BrandLogo size="sm" />
-          <span className="text-xs text-zinc-500">SEC Open Data v2</span>
+          <span className="text-xs text-zinc-500">SEC Thailand Open Data API v2</span>
         </div>
       </header>
 

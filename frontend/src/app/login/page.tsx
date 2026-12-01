@@ -25,7 +25,7 @@ export default async function LoginPage({
           <Link href="/">
             <BrandLogo size="sm" />
           </Link>
-          <span className="text-xs text-zinc-500">SEC Open Data v2</span>
+          <span className="text-xs text-zinc-500">SEC Thailand Open Data API v2</span>
         </div>
       </header>
 
