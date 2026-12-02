@@ -4,6 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import {
+  applyDcaBuy,
+  applyDcaDelete,
+  resolveSetPosition,
+  validateUpdateResult,
+} from "@/lib/portfolioMath.mjs";
 import { LineLinkPanel } from "@/components/LineLinkPanel";
 import type { DcaTransaction, LineLinkCode, WatchlistItem } from "@/lib/types";
 
@@ -102,14 +108,11 @@ export function ConfigWorkspace({
 
   async function handleSavePosition(e: FormEvent, item: WatchlistItem) {
     e.preventDefault();
-    let unitsNum = Number(posUnits || 0);
-    let avgCostNum = Number(posAvgCost || 0);
-    const totalCostNum = Number(posTotalCost || 0);
-    if (unitsNum <= 0 && totalCostNum > 0 && avgCostNum > 0) {
-      unitsNum = totalCostNum / avgCostNum;
-    } else if (unitsNum > 0 && avgCostNum <= 0 && totalCostNum > 0) {
-      avgCostNum = totalCostNum / unitsNum;
-    }
+    const { units: unitsNum, avgCost: avgCostNum } = resolveSetPosition({
+      units: posUnits,
+      avgCost: posAvgCost,
+      totalCost: posTotalCost,
+    });
     if (!Number.isFinite(unitsNum) || unitsNum < 0) {
       setError("Units must be 0 or greater.");
       return;
@@ -140,15 +143,12 @@ export function ConfigWorkspace({
       );
 
     setBusyId(null);
-    if (updateErr) {
-      setError(updateErr.message);
+    const check = validateUpdateResult(updatedRows, updateErr);
+    if (!check.ok) {
+      setError(check.error);
       return;
     }
-    const updatedRow = updatedRows?.[0];
-    if (!updatedRow) {
-      setError("Could not save changes — no matching row updated.");
-      return;
-    }
+    const updatedRow = check.row;
 
     setItems((prev) =>
       prev.map((it) =>
@@ -188,16 +188,15 @@ export function ConfigWorkspace({
       return;
     }
 
-    const unitsAdded = amount / navPrice;
-    const oldUnits = Number(item.userFund.units || 0);
-    const oldAvgCost = Number(item.userFund.avg_cost || 0);
-    const newUnits = oldUnits + unitsAdded;
-    const newAvgCost =
-      newUnits > 0 ? (oldUnits * oldAvgCost + amount) / newUnits : 0;
-
-    const existingFirst = item.userFund.first_buy_date;
-    const nextFirstBuy =
-      !existingFirst || dcaDate < existingFirst ? dcaDate : existingFirst;
+    const { unitsAdded, newUnits, newAvgCost, nextFirstBuyDate: nextFirstBuy } =
+      applyDcaBuy({
+        oldUnits: Number(item.userFund.units || 0),
+        oldAvgCost: Number(item.userFund.avg_cost || 0),
+        amountThb: amount,
+        navPrice,
+        existingFirstBuyDate: item.userFund.first_buy_date,
+        txDate: dcaDate,
+      });
 
     setBusyId(item.userFund.id);
     setError(null);
@@ -237,12 +236,13 @@ export function ConfigWorkspace({
       .select("units, avg_cost, first_buy_date");
 
     setBusyId(null);
-    if (ufErr) {
-      setError(ufErr.message);
-      return;
-    }
-    if (!updatedRows?.[0]) {
-      setError("Transaction saved, but failed to update fund position.");
+    const check = validateUpdateResult(updatedRows, ufErr);
+    if (!check.ok) {
+      setError(
+        ufErr
+          ? check.error
+          : "Transaction saved, but failed to update fund position."
+      );
       return;
     }
 
@@ -288,18 +288,26 @@ export function ConfigWorkspace({
       return;
     }
 
-    const oldUnits = Number(item.userFund.units || 0);
-    const oldAvg = Number(item.userFund.avg_cost || 0);
-    const remUnits = Math.max(0, oldUnits - Number(tx.units_added));
-    const remCost = Math.max(0, oldUnits * oldAvg - Number(tx.amount_thb));
-    const nextAvg = remUnits > 0 ? remCost / remUnits : 0;
+    const { newUnits: remUnits, newAvgCost: nextAvg } = applyDcaDelete({
+      oldUnits: Number(item.userFund.units || 0),
+      oldAvgCost: Number(item.userFund.avg_cost || 0),
+      txUnitsAdded: Number(tx.units_added),
+      txAmountThb: Number(tx.amount_thb),
+    });
 
-    await supabase
+    const { data: updatedRows, error: ufErr } = await supabase
       .from("user_funds")
       .update({ units: remUnits, avg_cost: nextAvg })
-      .eq("id", item.userFund.id);
+      .eq("id", item.userFund.id)
+      .eq("user_id", userId)
+      .select("units, avg_cost");
 
     setBusyId(null);
+    const check = validateUpdateResult(updatedRows, ufErr);
+    if (!check.ok) {
+      setError(check.error);
+      return;
+    }
     setItems((prev) =>
       prev.map((it) =>
         it.userFund.id === item.userFund.id
@@ -332,12 +340,9 @@ export function ConfigWorkspace({
       .eq("user_id", userId)
       .select("id, alert_nav_drop_pct");
     setBusyId(null);
-    if (updErr) {
-      setError(updErr.message);
-      return;
-    }
-    if (!updatedRows?.[0]) {
-      setError("Could not save threshold — no matching row updated.");
+    const check = validateUpdateResult(updatedRows, updErr);
+    if (!check.ok) {
+      setError(check.error);
       return;
     }
     setItems((prev) =>
