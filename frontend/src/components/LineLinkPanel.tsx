@@ -22,6 +22,7 @@ export function LineLinkPanel({
   const [expiryLabel, setExpiryLabel] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isLinked = Boolean(initialLineUserId);
@@ -111,10 +112,15 @@ export function LineLinkPanel({
           </span>
           <button
             type="button"
-            onClick={() => router.refresh()}
-            className="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 transition-colors hover:border-slate-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+            disabled={refreshing}
+            onClick={() => {
+              setRefreshing(true);
+              router.refresh();
+              window.setTimeout(() => setRefreshing(false), 900);
+            }}
+            className="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 transition-colors hover:border-slate-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 disabled:opacity-60"
           >
-            Refresh
+            {refreshing ? "Refreshing…" : "Refresh"}
           </button>
         </div>
       </div>

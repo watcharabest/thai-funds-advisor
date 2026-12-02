@@ -209,41 +209,47 @@ export function WatchlistPanel({
               </div>
             )}
             {filteredItems.length > 1 && (
-              <div
-                role="tablist"
-                aria-label="Fund stage view"
-                className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-zinc-800 bg-[#111113] p-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={focusedCode === "ALL"}
-                  onClick={() => setFocusedCode("ALL")}
-                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                    focusedCode === "ALL"
-                      ? "bg-zinc-100 text-zinc-950"
-                      : "text-zinc-400 hover:text-white"
-                  }`}
+              <div className="relative min-w-0 max-w-full">
+                <div
+                  role="tablist"
+                  aria-label="Fund stage view"
+                  className="flex touch-pan-x items-center gap-1 overflow-x-auto rounded-lg border border-zinc-800 bg-[#111113] p-0.5 pr-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
-                  All
-                </button>
-                {filteredItems.map((item) => (
                   <button
-                    key={item.userFund.fund_code}
                     type="button"
                     role="tab"
-                    translate="no"
-                    aria-selected={focusedCode === item.userFund.fund_code}
-                    onClick={() => setFocusedCode(item.userFund.fund_code)}
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                      focusedCode === item.userFund.fund_code
+                    aria-selected={focusedCode === "ALL"}
+                    onClick={() => setFocusedCode("ALL")}
+                    className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                      focusedCode === "ALL"
                         ? "bg-zinc-100 text-zinc-950"
                         : "text-zinc-400 hover:text-white"
                     }`}
                   >
-                    {item.userFund.fund_code}
+                    All
                   </button>
-                ))}
+                  {filteredItems.map((item) => (
+                    <button
+                      key={item.userFund.fund_code}
+                      type="button"
+                      role="tab"
+                      translate="no"
+                      aria-selected={focusedCode === item.userFund.fund_code}
+                      onClick={() => setFocusedCode(item.userFund.fund_code)}
+                      className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                        focusedCode === item.userFund.fund_code
+                          ? "bg-zinc-100 text-zinc-950"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {item.userFund.fund_code}
+                    </button>
+                  ))}
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-6 rounded-r-lg bg-gradient-to-l from-[#111113] to-transparent"
+                />
               </div>
             )}
             {filter !== "all" && (
@@ -589,7 +595,7 @@ export function WatchlistPanel({
                               </strong>
                             </span>
                           </div>
-                          {top5.length > 0 && (
+                          {top5.length > 0 ? (
                             <div className="flex flex-wrap gap-1.5 pt-1">
                               {top5.map((h, idx) => (
                                 <span
@@ -607,6 +613,10 @@ export function WatchlistPanel({
                                 </span>
                               ))}
                             </div>
+                          ) : (
+                            <p className="pt-1 text-[11px] text-zinc-500">
+                              Top 5 holdings not available from SEC API
+                            </p>
                           )}
                         </div>
                       </details>

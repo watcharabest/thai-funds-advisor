@@ -139,17 +139,60 @@ html.light .text-zinc-300 {
 
 html.light .text-zinc-400,
 html.light .text-zinc-500 {
-  color: #71717a !important;
+  color: #52525b !important;
 }
 
+html.light input,
+html.light select {
+  background-color: #ffffff !important;
+  border-color: #d4d4d8 !important;
+  color: #18181b !important;
+}
+
+html.light [class*="bg-rose-500/"],
+html.light [class*="bg-rose-950/"] {
+  background-color: #ffe4e6 !important;
+  border-color: #fda4af !important;
+}
+
+html.light [class*="bg-emerald-500/"],
+html.light [class*="bg-emerald-950/"] {
+  background-color: #d1fae5 !important;
+  border-color: #6ee7b7 !important;
+}
+
+html.light [class*="bg-amber-500/"],
+html.light [class*="bg-amber-950/"] {
+  background-color: #fef3c7 !important;
+  border-color: #fcd34d !important;
+}
+
+html.light .text-emerald-300,
 html.light .text-emerald-400 {
-  color: #059669 !important;
+  color: #047857 !important;
 }
 
+html.light .text-rose-300,
 html.light .text-rose-400 {
-  color: #e11d48 !important;
+  color: #be123c !important;
 }
 
+html.light .text-amber-300,
 html.light .text-amber-400 {
-  color: #d97706 !important;
+  color: #b45309 !important;
+}
+
+.tfa-led-bezel {
+  background-color: #09090b !important;
+  border-color: #27272a !important;
+}
+
+html.light .tfa-mood-pod {
+  background-color: #ffffff !important;
+  border-color: #d4d4d8 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
+}
+
+html.light .tfa-route-bar {
+  background-color: #18181b !important;
 }

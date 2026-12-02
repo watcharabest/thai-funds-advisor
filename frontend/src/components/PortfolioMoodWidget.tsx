@@ -202,7 +202,7 @@ export function PortfolioMoodWidget({
         <div
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
-          className="flex shrink-0 items-center justify-center rounded-lg border border-zinc-800/80 bg-[#09090B] p-2"
+          className="tfa-led-bezel flex shrink-0 items-center justify-center rounded-lg border border-zinc-800 bg-[#09090B] p-2"
         >
           <svg
             viewBox="0 0 88 56"
@@ -390,7 +390,7 @@ export function PortfolioMoodWidget({
         <section
           role="dialog"
           aria-label="Watchlist Mood Details"
-          className={`w-[340px] max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-800 bg-[#111215]/95 p-4 shadow-2xl backdrop-blur-md ${
+          className={`tfa-mood-pod w-[340px] max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-800 bg-[#111215]/95 p-4 shadow-2xl backdrop-blur-md ${
             openBelow ? "order-2 mt-2.5" : "mb-2.5"
           }`}
         >
@@ -437,27 +437,29 @@ export function PortfolioMoodWidget({
         onMouseLeave={() => setHovered(false)}
         aria-expanded={open}
         aria-label={`Watchlist Mood: ${mood}. Drag to move or click to ${open ? "collapse" : "expand"}`}
-        className="flex cursor-grab touch-none items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/95 px-3 py-2 shadow-2xl backdrop-blur-md transition-colors duration-150 hover:border-zinc-600 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+        className="tfa-mood-pod flex cursor-grab touch-none items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/95 px-3 py-2 shadow-2xl backdrop-blur-md transition-colors duration-150 hover:border-zinc-600 active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
       >
-        <svg
-          viewBox="0 0 88 56"
-          className="h-8 w-12 shrink-0"
-          role="img"
-          aria-hidden="true"
-        >
-          {pattern.map((rowStr, rIdx) =>
-            rowStr.split("").map((ch, cIdx) => (
-              <circle
-                key={`${rIdx}-${cIdx}`}
-                cx={cIdx * 8 + 4}
-                cy={rIdx * 8 + 4}
-                r="2.4"
-                fill={ch === "#" ? dotColor : "#27272A"}
-                className="transition-colors duration-150"
-              />
-            ))
-          )}
-        </svg>
+        <div className="tfa-led-bezel rounded-md border border-zinc-800 bg-[#09090B] p-1">
+          <svg
+            viewBox="0 0 88 56"
+            className="h-7 w-11 shrink-0"
+            role="img"
+            aria-hidden="true"
+          >
+            {pattern.map((rowStr, rIdx) =>
+              rowStr.split("").map((ch, cIdx) => (
+                <circle
+                  key={`${rIdx}-${cIdx}`}
+                  cx={cIdx * 8 + 4}
+                  cy={rIdx * 8 + 4}
+                  r="2.4"
+                  fill={ch === "#" ? dotColor : "#27272A"}
+                  className="transition-colors duration-150"
+                />
+              ))
+            )}
+          </svg>
+        </div>
         <div className="text-left">
           <p className={`font-mono text-[11px] font-bold tracking-wider ${labelColor}`}>
             {mood}
