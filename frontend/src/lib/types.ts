@@ -95,4 +95,5 @@ export interface WatchlistItem {
   latestBrief: DailyBrief | null;
   dcaTransactions: DcaTransaction[];
   isSyncing?: boolean;
+  syncStage?: 1 | 2 | 3;
 }

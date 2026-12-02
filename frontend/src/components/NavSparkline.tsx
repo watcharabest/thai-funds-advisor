@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 import type { DcaTransaction, NavHistoryPoint } from "@/lib/types";
 
-type Timeframe = "30D" | "60D" | "90D" | "ALL";
+export type ChartTimeframe = "30D" | "60D" | "90D" | "ALL";
+type Timeframe = ChartTimeframe;
 type ChartMode = "price" | "bb" | "rsi" | "macd";
 
 interface EnrichedPoint extends NavHistoryPoint {
@@ -16,6 +17,8 @@ interface EnrichedPoint extends NavHistoryPoint {
 interface NavSparklineProps {
   history: NavHistoryPoint[];
   dcaTransactions?: DcaTransaction[];
+  globalTimeframe?: ChartTimeframe;
+  globalTimeframeEpoch?: number;
 }
 
 const MODE_LABELS: { id: ChartMode; label: string }[] = [
@@ -28,8 +31,16 @@ const MODE_LABELS: { id: ChartMode; label: string }[] = [
 export function NavSparkline({
   history,
   dcaTransactions = [],
+  globalTimeframe = "60D",
+  globalTimeframeEpoch = 0,
 }: NavSparklineProps) {
   const [mode, setMode] = useState<ChartMode>("price");
+  const [timeframe, setTimeframe] = useState<Timeframe>(globalTimeframe);
+
+  useEffect(() => {
+    setTimeframe(globalTimeframe);
+    setHoverIdx(null);
+  }, [globalTimeframe, globalTimeframeEpoch]);
   const buyByDate = useMemo(() => {
     const map = new Map<string, DcaTransaction>();
     for (const tx of dcaTransactions) {
@@ -37,7 +48,6 @@ export function NavSparkline({
     }
     return map;
   }, [dcaTransactions]);
-  const [timeframe, setTimeframe] = useState<Timeframe>("60D");
   const [showMa90, setShowMa90] = useState(false);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 

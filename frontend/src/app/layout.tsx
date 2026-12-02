@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai, JetBrains_Mono } from "next/font/google";
+import { RouteProgressBar } from "@/components/RouteProgressBar";
 import "./globals.css";
 
 const sansThai = IBM_Plex_Sans_Thai({
@@ -30,10 +31,19 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${sansThai.variable} ${jetbrainsMono.variable} dark`}
       style={{ colorScheme: "dark" }}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('tfa_theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light');document.documentElement.style.colorScheme='light';}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="bg-terminal-canvas min-h-screen text-zinc-100 antialiased">
+        <RouteProgressBar />
         {children}
       </body>
     </html>

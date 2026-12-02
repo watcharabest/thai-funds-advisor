@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PortfolioMoodWidget } from "@/components/PortfolioMoodWidget";
 import { FundSearchPanel } from "@/components/FundSearchPanel";
+import type { ChartTimeframe } from "@/components/NavSparkline";
 import { WatchlistPanel } from "@/components/WatchlistPanel";
 import type { FundMaster, LineLinkCode, UserFund, WatchlistItem } from "@/lib/types";
 
@@ -24,10 +25,65 @@ export function DashboardWorkspace({
 }: DashboardWorkspaceProps) {
   const [items, setItems] = useState<WatchlistItem[]>(initialItems);
   const [filter, setFilter] = useState<WatchlistFilter>("all");
+  const [globalTimeframe, setGlobalTimeframe] = useState<ChartTimeframe>("60D");
+  const [globalTimeframeEpoch, setGlobalTimeframeEpoch] = useState(0);
+  const [moodMode, setMoodMode] = useState<"floating" | "docked">("floating");
 
   useEffect(() => {
     setItems(initialItems);
   }, [initialItems]);
+
+  useEffect(() => {
+    try {
+      const savedTf = window.localStorage.getItem("tfa_timeframe");
+      if (
+        savedTf === "30D" ||
+        savedTf === "60D" ||
+        savedTf === "90D" ||
+        savedTf === "ALL"
+      ) {
+        setGlobalTimeframe(savedTf);
+      }
+      const savedMode = window.localStorage.getItem("tfa_mood_mode");
+      if (savedMode === "docked" || savedMode === "floating") {
+        setMoodMode(savedMode);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function handleSelectGlobalTimeframe(tf: ChartTimeframe) {
+    setGlobalTimeframe(tf);
+    setGlobalTimeframeEpoch((e) => e + 1);
+    try {
+      window.localStorage.setItem("tfa_timeframe", tf);
+    } catch {
+      // ignore
+    }
+  }
+
+  function handleToggleMoodMode() {
+    setMoodMode((prev) => {
+      const next = prev === "floating" ? "docked" : "floating";
+      try {
+        window.localStorage.setItem("tfa_mood_mode", next);
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }
+
+  function handleSyncStage(fundCode: string, stage: 1 | 2 | 3) {
+    setItems((prev) =>
+      prev.map((i) =>
+        i.userFund.fund_code === fundCode
+          ? { ...i, isSyncing: true, syncStage: stage }
+          : i
+      )
+    );
+  }
 
   function handleOptimisticAdd(
     fund: FundMaster,
@@ -49,6 +105,7 @@ export function DashboardWorkspace({
           latestBrief: null,
           dcaTransactions: [],
           isSyncing,
+          syncStage: isSyncing ? 1 : undefined,
         },
       ];
     });
@@ -259,16 +316,27 @@ export function DashboardWorkspace({
             onClearFilter={() => setFilter("all")}
             onOptimisticRemove={handleOptimisticRemove}
             onRollbackRemove={handleRollbackRemove}
+            globalTimeframe={globalTimeframe}
+            globalTimeframeEpoch={globalTimeframeEpoch}
+            onSelectGlobalTimeframe={handleSelectGlobalTimeframe}
           />
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-20 xl:col-span-4">
+          {moodMode === "docked" && (
+            <PortfolioMoodWidget
+              items={items}
+              mode="docked"
+              onToggleMode={handleToggleMoodMode}
+            />
+          )}
           <FundSearchPanel
             userId={userId}
             watchedCodes={watchedCodes}
             watchedCount={items.length}
             watchlistLimit={watchlistLimit}
             onOptimisticAdd={handleOptimisticAdd}
+            onSyncStage={handleSyncStage}
           />
 
           <section className="rounded-xl border border-zinc-800 bg-[#111215] p-5">
@@ -286,11 +354,16 @@ export function DashboardWorkspace({
                   const firstLine = latestBrief?.summary_3_lines
                     ?.split("\n")
                     .find((l) => l.trim().length > 0);
+                  const dailyPct =
+                    latestNav?.daily_pct_change !== null &&
+                    latestNav?.daily_pct_change !== undefined
+                      ? Number(latestNav.daily_pct_change)
+                      : null;
                   const dotColor =
-                    latestBrief?.sentiment === "Positive"
-                      ? "bg-emerald-400"
-                      : latestBrief?.sentiment === "Negative"
-                        ? "bg-rose-400"
+                    dailyPct !== null && dailyPct > 0
+                      ? "bg-emerald-500"
+                      : dailyPct !== null && dailyPct < 0
+                        ? "bg-rose-500"
                         : "bg-zinc-500";
                   return (
                     <li
@@ -327,7 +400,13 @@ export function DashboardWorkspace({
         </aside>
       </div>
 
-      <PortfolioMoodWidget items={items} />
+      {moodMode === "floating" && (
+        <PortfolioMoodWidget
+          items={items}
+          mode="floating"
+          onToggleMode={handleToggleMoodMode}
+        />
+      )}
     </>
   );
 }

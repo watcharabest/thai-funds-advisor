@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AmbientDataBackdrop } from "@/components/AmbientDataBackdrop";
 import { AppFooter } from "@/components/AppFooter";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default function HomePage() {
   return (
@@ -11,7 +12,12 @@ export default function HomePage() {
       <header className="border-b border-zinc-800/80 bg-[#0B0D11]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-3.5 sm:px-6">
           <BrandLogo size="sm" />
-          <span className="text-xs text-zinc-500">SEC Thailand Open Data API v2</span>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-xs text-zinc-500 sm:inline">
+              SEC Thailand Open Data API v2
+            </span>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 

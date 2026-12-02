@@ -21,6 +21,7 @@ interface FundSearchPanelProps {
     userFund: UserFund,
     isSyncing: boolean
   ) => void;
+  onSyncStage?: (fundCode: string, stage: 1 | 2 | 3) => void;
 }
 
 function buildSearchCandidates(rawTerm: string): string[] {
@@ -47,6 +48,7 @@ export function FundSearchPanel({
   watchedCount,
   watchlistLimit,
   onOptimisticAdd,
+  onSyncStage,
 }: FundSearchPanelProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -133,6 +135,7 @@ export function FundSearchPanel({
 
     if (API_BASE) {
       try {
+        onSyncStage?.(fundCode, 2);
         const res = await fetch(
           `${API_BASE}/api/funds/${encodeURIComponent(fundCode)}/sync`,
           { method: "POST" }
@@ -141,7 +144,10 @@ export function FundSearchPanel({
           const payload = (await res.json()) as { queued?: boolean };
           if (payload.queued) {
             setSyncingCode(fundCode);
-            const t1 = window.setTimeout(() => router.refresh(), 6000);
+            const t1 = window.setTimeout(() => {
+              onSyncStage?.(fundCode, 3);
+              router.refresh();
+            }, 6000);
             const t2 = window.setTimeout(() => {
               setSyncingCode((curr) => (curr === fundCode ? null : curr));
               router.refresh();
@@ -255,7 +261,13 @@ export function FundSearchPanel({
                   onClick={() => handleAdd(fund)}
                   className="shrink-0 rounded-md bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-950 transition-colors hover:bg-white disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
                 >
-                  {alreadyAdded ? "Added" : atLimit ? `Limit ${watchlistLimit}` : "Add"}
+                  {busyCode === fund.fund_code
+                    ? "Adding…"
+                    : alreadyAdded
+                      ? "Added"
+                      : atLimit
+                        ? `Limit ${watchlistLimit}`
+                        : "Add"}
                 </button>
               </li>
             );

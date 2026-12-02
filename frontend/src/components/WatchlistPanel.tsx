@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { NavSparkline } from "@/components/NavSparkline";
+import { NavSparkline, type ChartTimeframe } from "@/components/NavSparkline";
 import { RiskSpectrumBar, ZScoreGauge } from "@/components/QuantGauges";
 import type { WatchlistFilter } from "@/components/DashboardWorkspace";
 import type { WatchlistItem } from "@/lib/types";
@@ -16,6 +16,9 @@ interface WatchlistPanelProps {
   onClearFilter?: () => void;
   onOptimisticRemove?: (userFundId: string) => WatchlistItem | null;
   onRollbackRemove?: (item: WatchlistItem) => void;
+  globalTimeframe?: ChartTimeframe;
+  globalTimeframeEpoch?: number;
+  onSelectGlobalTimeframe?: (tf: ChartTimeframe) => void;
 }
 
 const NON_ADVISORY_NOTE = "ข้อมูลเพื่อการติดตามเท่านั้น ไม่ใช่คำแนะนำการลงทุน";
@@ -55,6 +58,11 @@ export function WatchlistPanel({
   initialItems,
   filter = "all",
   onClearFilter,
+  onOptimisticRemove,
+  onRollbackRemove,
+  globalTimeframe = "60D",
+  globalTimeframeEpoch = 0,
+  onSelectGlobalTimeframe,
 }: WatchlistPanelProps) {
   const router = useRouter();
   const [busyCode, setBusyCode] = useState<string | null>(null);
@@ -178,6 +186,28 @@ export function WatchlistPanel({
             <h2 className="text-base font-semibold text-white">
               Your Watchlist
             </h2>
+            {onSelectGlobalTimeframe && (
+              <div
+                role="group"
+                aria-label="Global chart timeframe"
+                className="flex items-center gap-0.5 rounded-lg border border-zinc-800 bg-[#111113] p-0.5"
+              >
+                {(["30D", "60D", "90D", "ALL"] as const).map((tf) => (
+                  <button
+                    key={tf}
+                    type="button"
+                    onClick={() => onSelectGlobalTimeframe(tf)}
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors duration-150 ${
+                      globalTimeframe === tf
+                        ? "bg-zinc-100 font-semibold text-zinc-950"
+                        : "text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {tf}
+                  </button>
+                ))}
+              </div>
+            )}
             {filteredItems.length > 1 && (
               <div
                 role="tablist"
@@ -324,6 +354,7 @@ export function WatchlistPanel({
                 latestBrief,
                 dcaTransactions,
                 isSyncing,
+                syncStage,
               }) => {
                 const rawPct = latestNav?.daily_pct_change;
                 const pct =
@@ -485,6 +516,8 @@ export function WatchlistPanel({
                       <NavSparkline
                         history={navHistory}
                         dcaTransactions={dcaTransactions}
+                        globalTimeframe={globalTimeframe}
+                        globalTimeframeEpoch={globalTimeframeEpoch}
                       />
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -642,7 +675,13 @@ export function WatchlistPanel({
                             </div>
                           ) : (
                             <span className="text-[11px] text-zinc-500">
-                              {isSyncing ? "Syncing NAV data…" : "No position tracked"}
+                              {isSyncing
+                                ? syncStage === 3
+                                  ? "3/3 Computing indicators…"
+                                  : syncStage === 2
+                                    ? "2/3 Fetching SEC NAV…"
+                                    : "1/3 Adding to watchlist…"
+                                : "No position tracked"}
                             </span>
                           )}
                           <div className="flex items-center gap-2">

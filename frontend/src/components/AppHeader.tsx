@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/BrandLogo";
+import { SignOutButton } from "@/components/SignOutButton";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { APP_VERSION } from "@/lib/version";
 
 interface AppHeaderProps {
@@ -74,14 +76,8 @@ export function AppHeader({
                 {userEmail}
               </span>
             )}
-            <form action="/auth/signout" method="post">
-              <button
-                type="submit"
-                className="rounded-lg border border-zinc-800 bg-[#18181B] px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-zinc-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400 sm:px-3"
-              >
-                Sign Out
-              </button>
-            </form>
+            <ThemeToggle />
+            <SignOutButton />
           </div>
         </div>
       </header>

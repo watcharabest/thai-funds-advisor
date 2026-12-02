@@ -3,6 +3,7 @@ import { AmbientDataBackdrop } from "@/components/AmbientDataBackdrop";
 import { AppFooter } from "@/components/AppFooter";
 import { AuthForm } from "@/components/AuthForm";
 import { BrandLogo } from "@/components/BrandLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default async function LoginPage({
   searchParams,
@@ -25,7 +26,12 @@ export default async function LoginPage({
           <Link href="/">
             <BrandLogo size="sm" />
           </Link>
-          <span className="text-xs text-zinc-500">SEC Thailand Open Data API v2</span>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-xs text-zinc-500 sm:inline">
+              SEC Thailand Open Data API v2
+            </span>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
