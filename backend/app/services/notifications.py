@@ -111,17 +111,16 @@ def generate_daily_briefs(
         if not force:
             latest_brief_resp = (
                 db.table("daily_briefs")
-                .select("brief_date")
+                .select("brief_date,nav_date")
                 .eq("fund_code", code)
                 .order("brief_date", desc=True)
                 .limit(1)
                 .execute()
             )
             latest_brief_rows = latest_brief_resp.data or []
-            if latest_brief_rows and latest_brief_rows[0].get("brief_date"):
-                if str(nav_rows[0]["nav_date"]) <= str(
-                    latest_brief_rows[0]["brief_date"]
-                ):
+            if latest_brief_rows:
+                last_nav_date = latest_brief_rows[0].get("nav_date") or latest_brief_rows[0].get("brief_date")
+                if last_nav_date and str(nav_rows[0]["nav_date"]) <= str(last_nav_date):
                     skipped_stale += 1
                     continue
 
@@ -130,6 +129,7 @@ def generate_daily_briefs(
             {
                 "fund_code": code,
                 "brief_date": date_str,
+                "nav_date": str(nav_rows[0]["nav_date"]),
                 "summary_3_lines": output.summary_3_lines,
                 "sentiment": output.sentiment,
             }
@@ -248,16 +248,16 @@ def dispatch_notifications(
 
     alert_logs_resp = (
         db.table("notification_logs")
-        .select("user_id,fund_code,sent_date")
+        .select("user_id,fund_code,sent_date,nav_date")
         .eq("notif_type", "ALERT_DROP")
         .execute()
     )
-    latest_alert_date_by_key: dict[tuple[str, str], str] = {}
+    latest_alert_nav_date_by_key: dict[tuple[str, str], str] = {}
     for r in alert_logs_resp.data or []:
         k = (str(r.get("user_id") or ""), str(r.get("fund_code") or ""))
-        sd = str(r.get("sent_date") or "")
-        if k[0] and k[1] and sd > latest_alert_date_by_key.get(k, ""):
-            latest_alert_date_by_key[k] = sd
+        nd = str(r.get("nav_date") or r.get("sent_date") or "")
+        if k[0] and k[1] and nd > latest_alert_nav_date_by_key.get(k, ""):
+            latest_alert_nav_date_by_key[k] = nd
 
     fund_codes = sorted(
         {
@@ -335,8 +335,8 @@ def dispatch_notifications(
         ):
             key = (user_id, fund_code, "ALERT_DROP")
             nav_date_str = str(nav.get("nav_date") or "")
-            last_alert_date = latest_alert_date_by_key.get((user_id, fund_code), "")
-            if key in sent_keys or (nav_date_str and last_alert_date >= nav_date_str):
+            last_alert_nav_date = latest_alert_nav_date_by_key.get((user_id, fund_code), "")
+            if key in sent_keys or (nav_date_str and last_alert_nav_date >= nav_date_str):
                 skipped_duplicate += 1
             else:
                 msg = _format_alert_message(fund_code, nav, float(threshold))
@@ -360,10 +360,13 @@ def dispatch_notifications(
                                 "fund_code": fund_code,
                                 "notif_type": "ALERT_DROP",
                                 "sent_date": date_str,
+                                "nav_date": nav_date_str or None,
                             },
                             on_conflict="user_id,fund_code,notif_type,sent_date",
                         ).execute()
                         sent_keys.add(key)
+                        if nav_date_str > last_alert_nav_date:
+                            latest_alert_nav_date_by_key[(user_id, fund_code)] = nav_date_str
                         alerts_sent += 1
                 else:
                     alerts_sent += 1
@@ -399,6 +402,11 @@ def dispatch_notifications(
                                 "fund_code": fund_code,
                                 "notif_type": "DAILY_BRIEF",
                                 "sent_date": date_str,
+                                "nav_date": (
+                                    str(nav.get("nav_date"))
+                                    if nav and nav.get("nav_date")
+                                    else None
+                                ),
                             },
                             on_conflict="user_id,fund_code,notif_type,sent_date",
                         ).execute()

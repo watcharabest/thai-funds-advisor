@@ -20,6 +20,7 @@ class _FakeQuery:
         self._filters: dict[str, object] = {}
         self._in_filters: dict[str, set[object]] = {}
         self._limit: int | None = None
+        self._order_col: str | None = None
         self._desc = False
         self._upsert_rows: list[dict] | None = None
 
@@ -34,7 +35,8 @@ class _FakeQuery:
         self._in_filters[col] = set(vals)
         return self
 
-    def order(self, _col: str, desc: bool = False) -> "_FakeQuery":
+    def order(self, col: str, desc: bool = False) -> "_FakeQuery":
+        self._order_col = col
         self._desc = desc
         return self
 
@@ -57,7 +59,13 @@ class _FakeQuery:
             rows = [r for r in rows if r.get(col) == val]
         for col, vals in self._in_filters.items():
             rows = [r for r in rows if r.get(col) in vals]
-        if self._desc:
+        if self._order_col:
+            rows = sorted(
+                rows,
+                key=lambda r: str(r.get(self._order_col) or ""),
+                reverse=self._desc,
+            )
+        elif self._desc:
             rows = list(reversed(rows))
         if self._limit is not None:
             rows = rows[: self._limit]
@@ -351,6 +359,174 @@ class TestStep3Notifications(unittest.TestCase):
                 self.assertEqual(ok.json()["status"], "ok")
         finally:
             app.dependency_overrides.clear()
+
+    def test_generate_daily_briefs_skips_unchanged_nav_date(self) -> None:
+        db = _FakeSupabase(
+            {
+                "user_funds": [{"fund_code": "LHQTUM", "is_active": True}],
+                "funds_master": [
+                    {"fund_code": "LHQTUM", "fund_name": "LH Quantum"}
+                ],
+                "fund_nav_history": [
+                    {
+                        "fund_code": "LHQTUM",
+                        "nav_date": "2026-11-25",
+                        "nav_value": 11.5123,
+                        "daily_pct_change": 0.07,
+                    }
+                ],
+                "daily_briefs": [
+                    {
+                        "fund_code": "LHQTUM",
+                        "brief_date": "2026-12-01",
+                        "nav_date": "2026-11-25",
+                        "summary_3_lines": "old brief",
+                        "sentiment": "Neutral",
+                    }
+                ],
+            }
+        )
+
+        def handler(_request: httpx.Request) -> httpx.Response:
+            raise AssertionError("LLM should not be called when nav_date is unchanged")
+
+        with BriefGenerator(
+            gemini_api_key="gem-key",
+            transport=httpx.MockTransport(handler),
+        ) as gen:
+            summary = generate_daily_briefs(
+                gen, db, brief_date=date(2026, 12, 3), dry_run=False
+            )
+            self.assertEqual(summary["skipped_stale"], 1)
+            self.assertEqual(summary["generated"], 0)
+            self.assertEqual(summary["upserted"], 0)
+
+    def test_generate_daily_briefs_processes_backfilled_nav_date(self) -> None:
+        payload = {
+            "summary_3_lines": "NAV 2026-11-27\nฟื้นตัว\nข้อมูลเพื่อการติดตามเท่านั้น ไม่ใช่คำแนะนำการลงทุน",
+            "sentiment": "Positive",
+        }
+        db = _FakeSupabase(
+            {
+                "user_funds": [{"fund_code": "LHQTUM", "is_active": True}],
+                "funds_master": [
+                    {"fund_code": "LHQTUM", "fund_name": "LH Quantum"}
+                ],
+                "fund_nav_history": [
+                    {
+                        "fund_code": "LHQTUM",
+                        "nav_date": "2026-11-25",
+                        "nav_value": 11.5123,
+                        "daily_pct_change": 0.07,
+                    },
+                    {
+                        "fund_code": "LHQTUM",
+                        "nav_date": "2026-11-27",
+                        "nav_value": 11.8900,
+                        "daily_pct_change": 3.28,
+                    },
+                ],
+                "daily_briefs": [
+                    {
+                        "fund_code": "LHQTUM",
+                        "brief_date": "2026-12-01",
+                        "nav_date": "2026-11-25",
+                        "summary_3_lines": "old brief",
+                        "sentiment": "Neutral",
+                    }
+                ],
+            }
+        )
+
+        def handler(_request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [
+                        {"content": {"parts": [{"text": json.dumps(payload)}]}}
+                    ]
+                },
+            )
+
+        with BriefGenerator(
+            gemini_api_key="gem-key",
+            transport=httpx.MockTransport(handler),
+        ) as gen:
+            summary = generate_daily_briefs(
+                gen, db, brief_date=date(2026, 12, 3), dry_run=False
+            )
+            self.assertEqual(summary["skipped_stale"], 0)
+            self.assertEqual(summary["generated"], 1)
+            self.assertEqual(summary["upserted"], 1)
+            self.assertEqual(db.upserts[0][1][0]["nav_date"], "2026-11-27")
+
+    def test_dispatch_notifications_alert_skips_same_nav_date_and_sends_backfilled_nav_date(
+        self,
+    ) -> None:
+        pushed: list[tuple[str, str]] = []
+
+        def line_handler(request: httpx.Request) -> httpx.Response:
+            body = json.loads(request.content.decode("utf-8"))
+            msg = body["messages"][0]
+            pushed.append((body["to"], msg.get("altText") or msg.get("text", "")))
+            return httpx.Response(200, json={})
+
+        db = _FakeSupabase(
+            {
+                "user_funds": [
+                    {
+                        "user_id": "u1",
+                        "fund_code": "LHQTUM",
+                        "alert_nav_drop_pct": 1.5,
+                        "is_active": True,
+                    }
+                ],
+                "user_profiles": [{"id": "u1", "line_user_id": "U_LINE_1"}],
+                "fund_nav_history": [
+                    {
+                        "fund_code": "LHQTUM",
+                        "nav_date": "2026-11-25",
+                        "nav_value": 11.5123,
+                        "daily_pct_change": -2.5,
+                    }
+                ],
+                "daily_briefs": [],
+                "notification_logs": [
+                    {
+                        "user_id": "u1",
+                        "fund_code": "LHQTUM",
+                        "notif_type": "ALERT_DROP",
+                        "sent_date": "2026-12-01",
+                        "nav_date": "2026-11-25",
+                    }
+                ],
+            }
+        )
+
+        with LinePushClient(
+            "line-token", transport=httpx.MockTransport(line_handler)
+        ) as line:
+            same = dispatch_notifications(
+                line, db, sent_date=date(2026, 12, 3), dry_run=False
+            )
+            self.assertEqual(same["alerts_sent"], 0)
+            self.assertEqual(same["skipped_duplicate"], 1)
+            self.assertEqual(len(pushed), 0)
+
+            db.tables["fund_nav_history"].append(
+                {
+                    "fund_code": "LHQTUM",
+                    "nav_date": "2026-11-27",
+                    "nav_value": 11.2000,
+                    "daily_pct_change": -2.5,
+                }
+            )
+            backfilled = dispatch_notifications(
+                line, db, sent_date=date(2026, 12, 3), dry_run=False
+            )
+            self.assertEqual(backfilled["alerts_sent"], 1)
+            self.assertEqual(len(pushed), 1)
+            self.assertEqual(db.tables["notification_logs"][-1]["nav_date"], "2026-11-27")
 
 
 if __name__ == "__main__":
