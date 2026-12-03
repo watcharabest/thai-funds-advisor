@@ -10,16 +10,36 @@ jobs:
   ingest-and-notify:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger SEC NAV Ingestion
+      - name: Validate Required Secrets
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS -X POST "${{ secrets.BACKEND_URL }}/jobs/ingest-nav" \
+          if [ -z "$BACKEND_URL" ]; then
+            echo "Error: BACKEND_URL secret is not configured." >&2
+            exit 1
+          fi
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Error: CRON_SECRET secret is not configured." >&2
+            exit 1
+          fi
+
+      - name: Trigger SEC NAV Ingestion
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -fsS -X POST "${BACKEND_URL%/}/jobs/ingest-nav" \
             -H "Content-Type: application/json" \
-            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -H "X-Cron-Secret: ${CRON_SECRET}" \
             -d '{"backfill_days": 7}'
 
       - name: Trigger Daily AI Briefs & LINE Notifications
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -fsS -X POST "${{ secrets.BACKEND_URL }}/jobs/dispatch-notifications" \
+          curl -fsS -X POST "${BACKEND_URL%/}/jobs/dispatch-notifications" \
             -H "Content-Type: application/json" \
-            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -H "X-Cron-Secret: ${CRON_SECRET}" \
             -d '{"generate_briefs": true}'

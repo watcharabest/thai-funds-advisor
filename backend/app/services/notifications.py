@@ -88,6 +88,7 @@ def generate_daily_briefs(
     }
 
     records: list[dict[str, Any]] = []
+    skipped_stale = 0
     for code in pending_codes:
         fund = funds_by_code.get(code)
         if not fund:
@@ -106,6 +107,23 @@ def generate_daily_briefs(
         nav_rows = nav_resp.data or []
         if not nav_rows:
             continue
+
+        if not force:
+            latest_brief_resp = (
+                db.table("daily_briefs")
+                .select("brief_date")
+                .eq("fund_code", code)
+                .order("brief_date", desc=True)
+                .limit(1)
+                .execute()
+            )
+            latest_brief_rows = latest_brief_resp.data or []
+            if latest_brief_rows and latest_brief_rows[0].get("brief_date"):
+                if str(nav_rows[0]["nav_date"]) <= str(
+                    latest_brief_rows[0]["brief_date"]
+                ):
+                    skipped_stale += 1
+                    continue
 
         output = brief_gen.generate_brief(fund, nav_rows[0])
         records.append(
@@ -129,6 +147,7 @@ def generate_daily_briefs(
         "brief_date": date_str,
         "target_funds": len(target_codes),
         "skipped_existing": len(existing_codes),
+        "skipped_stale": skipped_stale,
         "generated": len(records),
         "upserted": upserted,
         "dry_run": dry_run,
@@ -227,6 +246,19 @@ def dispatch_notifications(
         for r in (logs_resp.data or [])
     }
 
+    alert_logs_resp = (
+        db.table("notification_logs")
+        .select("user_id,fund_code,sent_date")
+        .eq("notif_type", "ALERT_DROP")
+        .execute()
+    )
+    latest_alert_date_by_key: dict[tuple[str, str], str] = {}
+    for r in alert_logs_resp.data or []:
+        k = (str(r.get("user_id") or ""), str(r.get("fund_code") or ""))
+        sd = str(r.get("sent_date") or "")
+        if k[0] and k[1] and sd > latest_alert_date_by_key.get(k, ""):
+            latest_alert_date_by_key[k] = sd
+
     fund_codes = sorted(
         {
             str(r["fund_code"])
@@ -302,7 +334,9 @@ def dispatch_notifications(
             and float(nav["daily_pct_change"]) <= -float(threshold)
         ):
             key = (user_id, fund_code, "ALERT_DROP")
-            if key in sent_keys:
+            nav_date_str = str(nav.get("nav_date") or "")
+            last_alert_date = latest_alert_date_by_key.get((user_id, fund_code), "")
+            if key in sent_keys or (nav_date_str and last_alert_date >= nav_date_str):
                 skipped_duplicate += 1
             else:
                 msg = _format_alert_message(fund_code, nav, float(threshold))

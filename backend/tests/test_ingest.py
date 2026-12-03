@@ -313,6 +313,31 @@ class TestStep2Ingest(unittest.TestCase):
         finally:
             app.dependency_overrides.clear()
 
+    def test_select_preferred_fund_class_prioritizes_retail_a(self) -> None:
+        from app.services.sec_client import select_preferred_fund_class
+
+        self.assertEqual(
+            select_preferred_fund_class(
+                ["KFCYBER-I", "KFCYBER-A", "KFCYBER-SSF"], preferred_code="KFCYBER"
+            ),
+            "KFCYBER-A",
+        )
+        self.assertEqual(
+            select_preferred_fund_class(
+                ["KFCYBER-I", "KFCYBER-A"], preferred_code="KFCYBER-I"
+            ),
+            "KFCYBER-I",
+        )
+        self.assertEqual(
+            select_preferred_fund_class(["KFCYBER-I", "KFCYBER-P", "KFCYBER-D"]),
+            "KFCYBER-D",
+        )
+        self.assertEqual(
+            select_preferred_fund_class(["main", "KFCYBER-A"]),
+            "main",
+        )
+        self.assertEqual(select_preferred_fund_class(["SINGLE"]), "SINGLE")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -217,7 +217,9 @@ def ingest_nav_history(
 
         new_dates: set[date] = set()
         if fetch_start <= target_end:
-            for rec in sec.get_nav_records(proj_id, fetch_start, target_end):
+            for rec in sec.get_nav_records(
+                proj_id, fetch_start, target_end, preferred_code=code
+            ):
                 nav_day = rec["nav_date"]
                 if nav_day not in existing_points:
                     new_dates.add(nav_day)

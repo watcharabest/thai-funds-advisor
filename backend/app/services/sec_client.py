@@ -1,8 +1,53 @@
 from datetime import date
+import re
 import time
 from typing import Any
 
 import httpx
+
+_RETAIL_A_RE = re.compile(r"(?:^|[-\s])A(?:\([A-Z0-9]+\))?$", re.IGNORECASE)
+_EXCLUDED_CLASS_RE = re.compile(
+    r"(?:^|[-\s])(?:I|P|SSF|RMF|THAIESG|PVD)(?:\([A-Z0-9]+\))?$|RMF$|SSF$|PVD$",
+    re.IGNORECASE,
+)
+
+
+def select_preferred_fund_class(
+    classes: list[str], preferred_code: str | None = None
+) -> str | None:
+    """Pick retail accumulation (-A) over institutional (-I/-P) when no 'main' class."""
+    unique: list[str] = []
+    seen: set[str] = set()
+    for raw in classes:
+        c = str(raw or "").strip()
+        if c and c not in seen:
+            seen.add(c)
+            unique.append(c)
+
+    if not unique:
+        return None
+    if len(unique) == 1:
+        return unique[0]
+
+    if preferred_code:
+        pref_norm = preferred_code.strip().lower()
+        for c in unique:
+            if c.lower() == pref_norm:
+                return c
+
+    for c in unique:
+        if c.lower() == "main":
+            return c
+
+    for c in unique:
+        if _RETAIL_A_RE.search(c) and not _EXCLUDED_CLASS_RE.search(c):
+            return c
+
+    for c in unique:
+        if not _EXCLUDED_CLASS_RE.search(c):
+            return c
+
+    return unique[0]
 
 SEC_BASE_URL = "https://api.sec.or.th"
 
@@ -130,6 +175,7 @@ class SECClient:
         start_date: date,
         end_date: date,
         fund_class_name: str | None = None,
+        preferred_code: str | None = None,
     ) -> list[dict[str, Any]]:
         items = self._get_paginated(
             "/v2/fund/daily-info/nav",
@@ -151,7 +197,9 @@ class SECClient:
                 if item.get("fund_class_name")
             ]
             if classes:
-                target_class = "main" if "main" in classes else classes[0]
+                target_class = select_preferred_fund_class(
+                    classes, preferred_code=preferred_code
+                )
 
         records: list[dict[str, Any]] = []
         for item in items:
